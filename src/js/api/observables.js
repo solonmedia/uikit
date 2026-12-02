@@ -43,10 +43,8 @@ export function lazyload(options = {}) {
                     .forEach((el) => removeAttr(el, 'loading'));
             }
 
-            for (const el of entries
-                .filter(({ isIntersecting }) => isIntersecting)
-                .map(({ target }) => target)) {
-                observer.unobserve(el);
+            for (const { isIntersecting, target } of entries) {
+                isIntersecting && observer.unobserve(target);
             }
         },
         ...options,
@@ -85,13 +83,14 @@ export function swipe(options) {
             const pos = getEventPos(e);
             const target = 'tagName' in e.target ? e.target : parent(e.target);
             once(document, `${pointerUp} ${pointerCancel} scroll`, (e) => {
+                if (e.type !== pointerUp || !target) {
+                    return;
+                }
+
                 const { x, y } = getEventPos(e);
 
                 // swipe
-                if (
-                    (e.type !== 'scroll' && target && x && Math.abs(pos.x - x) > 100) ||
-                    (y && Math.abs(pos.y - y) > 100)
-                ) {
+                if ((x && Math.abs(pos.x - x) > 100) || (y && Math.abs(pos.y - y) > 100)) {
                     setTimeout(() => {
                         trigger(target, 'swipe');
                         trigger(target, `swipe${swipeDirection(pos.x, pos.y, x, y)}`);

@@ -15,7 +15,7 @@ import {
     toggleClass,
 } from 'uikit-util';
 import { generateId } from '../api/instance';
-import { keyMap } from '../util/keys';
+import { getNavigationIndex, keyMap } from '../util/keys';
 import { maybeDefaultPreventClick } from './event';
 
 export default {
@@ -35,7 +35,7 @@ export default {
         nav: ({ selNav }, $el) => $$(selNav, $el),
 
         navChildren() {
-            return this.nav.map((nav) => children(nav)).flat();
+            return this.nav.flatMap((nav) => children(nav));
         },
 
         selNavItem: ({ attrItem }) => `[${attrItem}],[data-${attrItem}]`,
@@ -79,10 +79,7 @@ export default {
                     const slide = this.slides[item];
 
                     if (slide) {
-                        if (!slide.id) {
-                            slide.id = generateId(this, slide);
-                        }
-                        ariaControls = slide.id;
+                        ariaControls = slide.id ||= generateId(this, slide);
                     }
 
                     ariaLabel = this.t('slideX', toFloat(cmd) + 1);
@@ -90,18 +87,14 @@ export default {
                     button.role = 'tab';
                 } else {
                     if (this.list) {
-                        if (!this.list.id) {
-                            this.list.id = generateId(this, this.list);
-                        }
-
-                        ariaControls = this.list.id;
+                        ariaControls = this.list.id ||= generateId(this, this.list);
                     }
 
                     ariaLabel = this.t(cmd);
                 }
 
-                button.ariaControls = ariaControls;
-                button.ariaLabel = button.ariaLabel || ariaLabel;
+                attr(button, 'aria-controls', ariaControls);
+                button.ariaLabel ||= ariaLabel;
             }
         },
 
@@ -126,7 +119,9 @@ export default {
     update: [
         {
             write() {
-                this.navItems.concat(this.nav).forEach((el) => el && (el.hidden = this.maxIndex < 1));
+                this.navItems
+                    .concat(this.nav)
+                    .forEach((el) => el && (el.hidden = this.maxIndex < 1));
                 this.updateNav();
             },
 
@@ -175,17 +170,7 @@ export default {
                     return;
                 }
 
-                let i =
-                    keyCode === keyMap.HOME
-                        ? 0
-                        : keyCode === keyMap.END
-                          ? 'last'
-                          : keyCode === keyMap.LEFT
-                            ? 'previous'
-                            : keyCode === keyMap.RIGHT
-                              ? 'next'
-                              : -1;
-
+                const i = getNavigationIndex(keyCode);
                 if (~i) {
                     e.preventDefault();
                     this.show(i);

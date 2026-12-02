@@ -173,11 +173,15 @@ export function sumBy(array, iteratee) {
 
 export function uniqueBy(array, prop) {
     const seen = new Set();
-    return array.filter(({ [prop]: check }) => (seen.has(check) ? false : seen.add(check)));
+    return array.filter(({ [prop]: check }) => !seen.has(check) && seen.add(check));
 }
 
 export function pick(obj, props) {
-    return props.reduce((res, prop) => ({ ...res, [prop]: obj[prop] }), {});
+    const result = {};
+    for (const prop of props) {
+        result[prop] = obj[prop];
+    }
+    return result;
 }
 
 export function clamp(number, min = 0, max = 1) {
@@ -207,44 +211,19 @@ export function pointInRect(point, rect) {
     );
 }
 
-function ratio(dimensions, prop, value) {
-    const aProp = prop === 'width' ? 'height' : 'width';
+function cover(dimensions, maxDimensions) {
+    const scale = Math.max(
+        dimensions.width ? maxDimensions.width / dimensions.width : 0,
+        dimensions.height ? maxDimensions.height / dimensions.height : 0,
+    );
 
     return {
-        [aProp]: dimensions[prop]
-            ? Math.round((value * dimensions[aProp]) / dimensions[prop])
-            : dimensions[aProp],
-        [prop]: value,
+        width: Math.ceil(dimensions.width * scale),
+        height: Math.ceil(dimensions.height * scale),
     };
 }
 
-function contain(dimensions, maxDimensions) {
-    dimensions = { ...dimensions };
-
-    for (const prop in dimensions) {
-        dimensions =
-            dimensions[prop] > maxDimensions[prop]
-                ? ratio(dimensions, prop, maxDimensions[prop])
-                : dimensions;
-    }
-
-    return dimensions;
-}
-
-function cover(dimensions, maxDimensions) {
-    dimensions = contain(dimensions, maxDimensions);
-
-    for (const prop in dimensions) {
-        dimensions =
-            dimensions[prop] < maxDimensions[prop]
-                ? ratio(dimensions, prop, maxDimensions[prop])
-                : dimensions;
-    }
-
-    return dimensions;
-}
-
-export const Dimensions = { ratio, contain, cover };
+export const Dimensions = { cover };
 
 export function getIndex(i, elements, current = 0, finite = false) {
     elements = toNodes(elements);
@@ -276,5 +255,5 @@ export function getIndex(i, elements, current = 0, finite = false) {
 
 export function memoize(fn) {
     const cache = Object.create(null);
-    return (key, ...args) => cache[key] || (cache[key] = fn(key, ...args));
+    return (key, ...args) => (cache[key] ||= fn(key, ...args));
 }

@@ -20,20 +20,17 @@ import {
     overflowParents,
     parent,
     pick,
-    pointerCancel,
-    pointerDown,
     pointerEnter,
     pointerLeave,
-    pointerUp,
     query,
     removeClass,
 } from 'uikit-util';
+import { generateId } from '../api/instance';
 import Class from '../mixin/class';
 import Container from '../mixin/container';
-import { maybeDefaultPreventClick } from '../mixin/event';
+import { maybeDefaultPreventClick, onEscape, onOutsidePointer } from '../mixin/event';
 import Position, { storeScrollPosition } from '../mixin/position';
 import Togglable from '../mixin/togglable';
-import { keyMap } from '../util/keys';
 import { preventBackgroundScroll } from '../util/scroll';
 
 export let active;
@@ -117,10 +114,9 @@ export default {
         this._style = pick(this.$el.style, ['width', 'height']);
     },
 
-    disconnected() {
-        if (this.isActive()) {
-            this.hide(false);
-            active = null;
+    beforeDisconnect() {
+        if (!this.$el.isConnected || this.isActive()) {
+            this.hide(false, false);
         }
         css(this.$el, this._style);
     },
@@ -250,6 +246,7 @@ export default {
 
                 this.tracker.init();
                 attr(this.targetEl, 'aria-expanded', true);
+                setAriaOwns(this);
 
                 const handlers = [
                     listenForResize(this),
@@ -294,6 +291,7 @@ export default {
                 active = this.isActive() ? null : active;
                 this.tracker.cancel();
                 attr(this.targetEl, 'aria-expanded', false);
+                attr(parent(this.targetEl), 'aria-owns', null);
             },
         },
     ],
@@ -454,20 +452,29 @@ export default {
         },
     },
 };
-
 function getViewport(el, target) {
     return offsetViewport(overflowParents(target).find((parent) => parent.contains(el)));
 }
 
 function createToggleComponent(drop) {
-    const el = query(drop.toggle, drop.$el);
+    const target = drop.$el;
+    const el = query(drop.toggle, target);
 
     if (el) {
-        drop.$create('toggle', el, { target: drop.$el, mode: drop.mode });
-        el.ariaHasPopup = true;
+        drop.$create('toggle', el, { target, mode: drop.mode });
+
+        target.id = generateId(drop, target);
+        attr(el, 'aria-controls', target.id);
     }
 
     return el;
+}
+
+function setAriaOwns({ targetEl, $el }) {
+    const owner = parent(targetEl);
+    if (owner && !owner.contains($el)) {
+        attr(owner, 'aria-owns', $el.id);
+    }
 }
 
 function listenForResize(drop) {
@@ -476,7 +483,7 @@ function listenForResize(drop) {
         observeViewportResize(update),
         observeResize(overflowParents(drop.$el).concat(drop.target), update),
     ];
-    return () => off.map((observer) => observer.disconnect());
+    return () => off.forEach((observer) => observer.disconnect());
 }
 
 function listenForScroll(drop, fn = () => drop.$emit()) {
@@ -486,11 +493,7 @@ function listenForScroll(drop, fn = () => drop.$emit()) {
 }
 
 function listenForEscClose(drop) {
-    return on(document, 'keydown', (e) => {
-        if (e.keyCode === keyMap.ESC) {
-            drop.hide(false);
-        }
-    });
+    return onEscape(() => drop.hide(false));
 }
 
 function listenForScrollClose(drop) {
@@ -498,25 +501,12 @@ function listenForScrollClose(drop) {
 }
 
 function listenForBackgroundClose(drop) {
-    return on(document, pointerDown, ({ target }) => {
-        if (drop.$el.contains(target)) {
-            return;
-        }
-
-        once(
-            document,
-            `${pointerUp} ${pointerCancel} scroll`,
-            ({ defaultPrevented, type, target: newTarget }) => {
-                if (
-                    !defaultPrevented &&
-                    type === pointerUp &&
-                    target === newTarget &&
-                    !drop.targetEl?.contains(target)
-                ) {
-                    drop.hide(false);
-                }
-            },
-            true,
-        );
-    });
+    return onOutsidePointer(
+        (target) => {
+            if (!drop.targetEl?.contains(target)) {
+                drop.hide(false);
+            }
+        },
+        (target) => !drop.$el.contains(target),
+    );
 }

@@ -28,7 +28,7 @@ export default {
     watch: {
         list(list) {
             css(list, {
-                aspectRatio: this.ratio ? this.ratio.replace(':', '/') : undefined,
+                aspectRatio: this.ratio && this.ratio !== 'false' ? this.ratio.replace(':', '/') : '',
                 minHeight: this.minHeight,
                 maxHeight: this.maxHeight,
                 width: '100%',
@@ -36,9 +36,4 @@ export default {
         },
     },
 
-    methods: {
-        getAdjacentSlides() {
-            return [1, -1].map((i) => this.slides[this.getIndex(this.index + i)]);
-        },
-    },
 };

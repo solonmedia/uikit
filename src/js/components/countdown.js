@@ -54,8 +54,8 @@ export default {
         stop() {
             if (this.timer) {
                 clearInterval(this.timer);
-                trigger(this.$el, 'countdownstop');
                 this.timer = null;
+                trigger(this.$el, 'countdownstop');
             }
         },
 
@@ -65,8 +65,8 @@ export default {
             if (!timespan.total) {
                 this.stop();
                 if (!this.end) {
-                    trigger(this.$el, 'countdownend');
                     this.end = true;
+                    trigger(this.$el, 'countdownend');
                     if (this.reload && this.started) {
                         window.location.reload();
                     }
@@ -90,7 +90,7 @@ export default {
                     digits = digits.split('');
 
                     if (digits.length !== el.children.length) {
-                        html(el, digits.map(() => '<span></span>').join(''));
+                        html(el, '<span></span>'.repeat(digits.length));
                     }
 
                     digits.forEach((digit, i) => (el.children[i].textContent = digit));
